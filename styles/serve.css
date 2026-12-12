@@ -73,6 +73,12 @@
     display: block;
 }
 
+.serve-card__image--teaching {
+    object-position: center 61%;
+    transform: scale(1.14);
+    transform-origin: top left;
+}
+
 .serve-card__overlay {
     position: absolute;
     bottom: 0;
@@ -174,6 +180,11 @@
     .serve-card {
         width: 100%;
         aspect-ratio: 1 / 1.7; /* taller portrait proportion than desktop's near-square */
+    }
+
+    .serve-card__image--teaching {
+        transform: none;
+        object-position: center top;
     }
 
     .serve-card__overlay {
