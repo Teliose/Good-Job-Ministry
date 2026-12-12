@@ -54,6 +54,7 @@
 .reflections-track-wrapper {
     width: 100%;
     overflow: hidden;
+    touch-action: pan-y;
 }
 
 .reflections-track {
@@ -87,7 +88,7 @@
 .reflection-card__image {
     width: 100%;
     height: auto;
-    aspect-ratio: 4 / 2.8;
+    aspect-ratio: 10 / 9;
     object-fit: cover;
     border-radius: 12px;
     display: block;
@@ -110,7 +111,7 @@
     color: #12181F;
     font-weight: 700;
     font-size: 1.25rem;
-    line-height: 100%;
+    line-height: 1.3;
     font-family: "Bricolage Grotesque", sans-serif;
     letter-spacing: 0%;
     margin: 0;
@@ -119,7 +120,7 @@
 .reflection-card__excerpt {
     color: #4A5568;
     font-size: 1rem;
-    line-height: 100%;
+    line-height: 1.5;
     font-weight: 400;
     font-family: "Bricolage Grotesque", sans-serif;
     letter-spacing: 0%;

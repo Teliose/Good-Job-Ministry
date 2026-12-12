@@ -120,6 +120,147 @@ document.addEventListener('DOMContentLoaded', () => {
     reflectionsPrev.addEventListener('click', () => goToReflectionsPage(reflectionsPage - 1));
     reflectionsNext.addEventListener('click', () => goToReflectionsPage(reflectionsPage + 1));
 
+    const reflectionsWrapper = reflectionsTrack.parentElement;
+    if (reflectionsWrapper) {
+        const SWIPE_LOCK_PX = 8;
+        const CLICK_SUPPRESS_PX = 10;
+        const SWIPE_THRESHOLD_PX = 50;
+        const SWIPE_VELOCITY_THRESHOLD = 0.4;
+        const EDGE_RESISTANCE = 0.35;
+
+        let activePointerId = null;
+        let swipeStartX = 0;
+        let swipeStartY = 0;
+        let swipeStartTime = 0;
+        let swipeBaseTranslateX = 0;
+        let swipeMode = null; // null | 'drag' | 'scroll'
+        let suppressNextClick = false;
+        let suppressClickTimer = null;
+
+        function resetSwipeState() {
+            activePointerId = null;
+            swipeMode = null;
+        }
+
+        function releaseSwipeCapture(pointerId) {
+            try {
+                if (reflectionsWrapper.hasPointerCapture(pointerId)) {
+                    reflectionsWrapper.releasePointerCapture(pointerId);
+                }
+            } catch (_) {}
+        }
+
+        function restoreTrackTransition() {
+            reflectionsTrack.style.transition = '';
+            void reflectionsTrack.offsetWidth;
+        }
+
+        reflectionsWrapper.addEventListener('pointerdown', (event) => {
+            if (event.pointerType !== 'touch' && event.pointerType !== 'pen') return;
+            if (activePointerId !== null) return;
+
+            const currentCard = reflectionCards[reflectionsPage * reflectionsPerView()];
+            activePointerId = event.pointerId;
+            swipeStartX = event.clientX;
+            swipeStartY = event.clientY;
+            swipeStartTime = performance.now();
+            swipeBaseTranslateX = -(currentCard ? currentCard.offsetLeft : 0);
+            swipeMode = null;
+            suppressNextClick = false;
+            if (suppressClickTimer) {
+                clearTimeout(suppressClickTimer);
+                suppressClickTimer = null;
+            }
+        });
+
+        reflectionsWrapper.addEventListener('pointermove', (event) => {
+            if (event.pointerId !== activePointerId) return;
+            if (swipeMode === 'scroll') return;
+
+            const deltaX = event.clientX - swipeStartX;
+            const deltaY = event.clientY - swipeStartY;
+
+            if (swipeMode === null) {
+                if (Math.hypot(deltaX, deltaY) <= SWIPE_LOCK_PX) return;
+
+                if (Math.abs(deltaY) >= Math.abs(deltaX)) {
+                    swipeMode = 'scroll';
+                    return;
+                }
+
+                swipeMode = 'drag';
+                try {
+                    reflectionsWrapper.setPointerCapture(event.pointerId);
+                } catch (_) {}
+                reflectionsTrack.style.transition = 'none';
+            }
+
+            const totalPages = reflectionsTotalPages();
+            const atFirstEdge = reflectionsPage === 0 && deltaX > 0;
+            const atLastEdge = reflectionsPage >= totalPages - 1 && deltaX < 0;
+            const effectiveDeltaX = (atFirstEdge || atLastEdge) ? deltaX * EDGE_RESISTANCE : deltaX;
+
+            reflectionsTrack.style.transform = `translateX(${swipeBaseTranslateX + effectiveDeltaX}px)`;
+        });
+
+        reflectionsWrapper.addEventListener('pointerup', (event) => {
+            if (event.pointerId !== activePointerId) return;
+
+            const wasDragging = swipeMode === 'drag';
+            const deltaX = event.clientX - swipeStartX;
+            const deltaY = event.clientY - swipeStartY;
+            const elapsedMs = Math.max(1, performance.now() - swipeStartTime);
+            const velocity = Math.abs(deltaX) / elapsedMs;
+
+            if (wasDragging) {
+                releaseSwipeCapture(event.pointerId);
+                restoreTrackTransition();
+
+                if (Math.hypot(deltaX, deltaY) > CLICK_SUPPRESS_PX) {
+                    suppressNextClick = true;
+                    suppressClickTimer = setTimeout(() => {
+                        suppressNextClick = false;
+                        suppressClickTimer = null;
+                    }, 200);
+                }
+
+                const shouldAdvance = Math.abs(deltaX) > SWIPE_THRESHOLD_PX || velocity > SWIPE_VELOCITY_THRESHOLD;
+                if (shouldAdvance && deltaX < 0) {
+                    goToReflectionsPage(reflectionsPage + 1);
+                } else if (shouldAdvance && deltaX > 0) {
+                    goToReflectionsPage(reflectionsPage - 1);
+                } else {
+                    goToReflectionsPage(reflectionsPage);
+                }
+            }
+
+            resetSwipeState();
+        });
+
+        reflectionsWrapper.addEventListener('pointercancel', (event) => {
+            if (event.pointerId !== activePointerId) return;
+
+            if (swipeMode === 'drag') {
+                releaseSwipeCapture(event.pointerId);
+                restoreTrackTransition();
+                goToReflectionsPage(reflectionsPage);
+            }
+
+            resetSwipeState();
+        });
+
+        reflectionsWrapper.addEventListener('click', (event) => {
+            if (!suppressNextClick) return;
+            suppressNextClick = false;
+            if (suppressClickTimer) {
+                clearTimeout(suppressClickTimer);
+                suppressClickTimer = null;
+            }
+            event.preventDefault();
+            event.stopPropagation();
+        }, true);
+    }
+
     let lastReflectionsPerView = reflectionsPerView();
     window.addEventListener('resize', () => {
         const current = reflectionsPerView();
